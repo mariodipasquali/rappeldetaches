@@ -1,0 +1,107 @@
+# Rappel de tâches
+
+Application de gestion de tâches et de rappels, inspirée de Google Tasks, à auto-héberger sur un VPS (Infomaniak VPS Lite ou équivalent).
+
+![Node.js](https://img.shields.io/badge/Node.js-20-green) ![License](https://img.shields.io/badge/license-MIT-blue)
+
+## Fonctionnalités
+
+- Plusieurs listes de tâches (créer, renommer, supprimer)
+- Tâches avec **date d'échéance**, **notes** et **sous-tâches**
+- Marquage terminé / à faire, tri par échéance, tâches en retard mises en évidence
+- Interface web responsive en français, installable comme **PWA** sur mobile (écran d'accueil, mode hors-ligne de base)
+- Protection par **mot de passe** optionnelle
+- Données stockées en SQLite, un seul conteneur, très léger (adapté à un VPS Lite)
+
+## Déploiement sur un VPS (Docker + Caddy, HTTPS automatique)
+
+### 1. Prérequis
+
+Sur le VPS, installez Docker et le plugin compose :
+
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
+Faites pointer un enregistrement DNS de type `A` vers l'adresse IP de votre VPS (par ex. `taches.mondomaine.ch`). Les ports 80 et 443 doivent être ouverts (pare-feu Infomaniak / `ufw`).
+
+### 2. Récupérer et lancer l'application
+
+```bash
+git clone <URL_DU_DEPOT> rappel-taches
+cd rappel-taches
+cp .env.example .env
+nano .env   # renseignez DOMAIN et APP_PASSWORD
+docker compose up -d --build
+```
+
+Caddy obtient et renouvelle automatiquement le certificat HTTPS de Let's Encrypt. L'application est disponible sur `https://votre-domaine`.
+
+### 3. Mises à jour
+
+```bash
+cd rappel-taches
+git pull
+docker compose up -d --build
+```
+
+Les données sont conservées dans le volume Docker `app-data` (base SQLite). Pour une sauvegarde :
+
+```bash
+docker run --rm -v rappel-taches_app-data:/data -v $(pwd):/backup alpine \
+  cp /data/tasks.db /backup/tasks-$(date +%F).db
+```
+
+## Déploiement sans domaine (accès par IP ou port)
+
+Laissez `DOMAIN=localhost` dans `.env` : Caddy servira l'application en HTTP sur le port 80. Vous pouvez ensuite l'exposer via un port spécifique en modifiant `ports:` dans `docker-compose.yml` (par ex. `"8080:80"`).
+
+## Développement local
+
+```bash
+npm install
+npm start            # http://localhost:3000
+```
+
+Variables d'environnement :
+
+| Variable       | Défaut           | Rôle                                        |
+|----------------|------------------|---------------------------------------------|
+| `PORT`         | `3000`           | Port d'écoute du serveur                     |
+| `DATA_DIR`     | `./data`         | Dossier de la base SQLite                    |
+| `APP_PASSWORD` | *(vide)*         | Mot de passe d'accès (vide = pas de verrou)  |
+
+## Structure
+
+```
+├── server.js            # API REST (Express)
+├── db.js                # Base SQLite (better-sqlite3)
+├── public/              # Front-end (HTML/CSS/JS vanilla, PWA)
+│   ├── index.html
+│   ├── app.js
+│   ├── styles.css
+│   ├── manifest.webmanifest
+│   ├── sw.js
+│   └── icon.svg
+├── Dockerfile
+├── docker-compose.yml   # App + Caddy (HTTPS automatique)
+└── Caddyfile
+```
+
+## API
+
+| Méthode | Route                       | Description                     |
+|---------|-----------------------------|---------------------------------|
+| GET     | `/api/lists`                | Lister les listes               |
+| POST    | `/api/lists`                | Créer une liste                 |
+| PATCH   | `/api/lists/:id`            | Renommer une liste              |
+| DELETE  | `/api/lists/:id`            | Supprimer une liste             |
+| GET     | `/api/lists/:id/tasks`      | Tâches d'une liste              |
+| POST    | `/api/tasks`                | Créer une tâche (ou sous-tâche) |
+| PATCH   | `/api/tasks/:id`            | Modifier une tâche              |
+| POST    | `/api/tasks/:id/toggle`     | Basculer terminé / à faire      |
+| DELETE  | `/api/tasks/:id`            | Supprimer une tâche             |
+
+## Licence
+
+MIT

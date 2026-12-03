@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a73e8">
+  <meta name="description" content="Application de rappel de tâches auto-hébergée">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <title>Rappel de tâches</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login-view" class="login-view hidden">
+    <form id="login-form" class="login-card">
+      <h1>Rappel de tâches</h1>
+      <p>Entrez le mot de passe pour accéder à l'application.</p>
+      <input type="password" id="login-password" placeholder="Mot de passe" autocomplete="current-password" required>
+      <button type="submit">Se connecter</button>
+      <p id="login-error" class="error hidden"></p>
+    </form>
+  </div>
+
+  <div id="app-view" class="app hidden">
+    <header class="topbar">
+      <button id="btn-menu" class="icon-btn" aria-label="Listes">☰</button>
+      <h1 class="app-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="#1a73e8"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg> Rappel de tâches</h1>
+    </header>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <span>Mes listes</span>
+        <button id="btn-new-list" class="icon-btn" title="Nouvelle liste">＋</button>
+      </div>
+      <ul id="lists"></ul>
+    </aside>
+
+    <main class="content">
+      <div class="list-header">
+        <h2 id="current-list-name">Ma liste</h2>
+        <button id="btn-rename-list" class="icon-btn" title="Renommer la liste">✏️</button>
+        <button id="btn-delete-list" class="icon-btn" title="Supprimer la liste">🗑️</button>
+      </div>
+
+      <form id="task-form" class="task-form">
+        <input type="text" id="task-title" placeholder="Ajouter une tâche…" autocomplete="off" maxlength="500">
+        <button type="submit" class="icon-btn add-btn" title="Ajouter">＋</button>
+      </form>
+
+      <div id="task-details" class="task-details hidden">
+        <input type="date" id="task-due">
+        <textarea id="task-notes" rows="3" placeholder="Ajouter des détails…"></textarea>
+        <div class="task-details-actions">
+          <button type="button" id="details-save">Enregistrer</button>
+          <button type="button" id="details-cancel">Annuler</button>
+        </div>
+      </div>
+
+      <ul id="tasks" class="tasks"></ul>
+      <p id="empty-state" class="empty hidden">Aucune tâche. Ajoutez-en une ci-dessus ✨</p>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <dialog id="prompt-dialog" class="prompt-dialog">
+    <form method="dialog" id="prompt-form">
+      <label id="prompt-label" for="prompt-input">Nom</label>
+      <input type="text" id="prompt-input" maxlength="100">
+      <div class="dialog-actions">
+        <button type="button" id="prompt-cancel">Annuler</button>
+        <button type="submit" id="prompt-ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

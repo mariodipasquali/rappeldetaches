@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    container_name: rappel-taches
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - APP_PASSWORD=${APP_PASSWORD:-}
+      - DATA_DIR=/app/data
+    volumes:
+      - app-data:/app/data
+    networks:
+      - internal
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: rappel-taches-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    networks:
+      - internal
+
+volumes:
+  app-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:
