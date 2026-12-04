@@ -7,11 +7,32 @@ Application de gestion de tâches et de rappels, inspirée de Google Tasks, à a
 ## Fonctionnalités
 
 - Plusieurs listes de tâches (créer, renommer, supprimer)
-- Tâches avec **date d'échéance**, **notes** et **sous-tâches**
+- Tâches avec **date d'échéance**, **heure de rappel**, **notes** et **sous-tâches**
+- **Notifications push** au moment du rappel, sur tous vos appareils (voir ci-dessous)
 - Marquage terminé / à faire, tri par échéance, tâches en retard mises en évidence
 - Interface web responsive en français, installable comme **PWA** sur mobile (écran d'accueil, mode hors-ligne de base)
 - Protection par **mot de passe** optionnelle
 - Données stockées en SQLite, un seul conteneur, très léger (adapté à un VPS Lite)
+
+## Notifications push
+
+L'application utilise le standard **Web Push** : le serveur détecte les rappels arrivant à échéance (vérification toutes les 30 secondes) et envoie une notification via les serveurs d'Apple et de Google. Le navigateur n'a pas besoin d'être ouvert.
+
+Pour activer les notifications sur un appareil :
+
+1. Ouvrez l'application sur `https://votre-domaine` (le HTTPS est obligatoire pour le Web Push — c'est déjà le cas avec Caddy)
+2. Touchez l'icône 🔔 en haut de la liste et autorisez les notifications
+3. Renseignez le champ « Rappel » (date + heure) d'une tâche
+
+Spécificités par plateforme :
+
+| Plateforme | Conditions |
+|---|---|
+| iPhone / iPad | iOS 16.4 ou plus récent, app **ajoutée à l'écran d'accueil** (Safari → Partager → « Sur l'écran d'accueil ») |
+| Android (Chrome, Edge…) | Directement dans le navigateur, installation recommandée |
+| Ordinateur (Chrome, Edge, Firefox…) | Directement dans le navigateur |
+
+Les clés VAPID sont générées automatiquement au premier démarrage et conservées dans le volume de données (`vapid.json`), afin que les abonnements restent valides après un redémarrage ou une mise à jour. Les abonnements d'appareils devenus invalides sont nettoyés automatiquement.
 
 ## Déploiement sur un VPS (Docker + Caddy, HTTPS automatique)
 
@@ -74,14 +95,14 @@ Variables d'environnement :
 ## Structure
 
 ```
-├── server.js            # API REST (Express)
+├── server.js            # API REST (Express), Web Push, planificateur des rappels
 ├── db.js                # Base SQLite (better-sqlite3)
 ├── public/              # Front-end (HTML/CSS/JS vanilla, PWA)
 │   ├── index.html
 │   ├── app.js
 │   ├── styles.css
 │   ├── manifest.webmanifest
-│   ├── sw.js
+│   ├── sw.js            # Cache hors-ligne + réception des notifications push
 │   └── icon.svg
 ├── Dockerfile
 ├── docker-compose.yml   # App + Caddy (HTTPS automatique)
@@ -101,6 +122,9 @@ Variables d'environnement :
 | PATCH   | `/api/tasks/:id`            | Modifier une tâche              |
 | POST    | `/api/tasks/:id/toggle`     | Basculer terminé / à faire      |
 | DELETE  | `/api/tasks/:id`            | Supprimer une tâche             |
+| GET     | `/api/push/vapid-public`    | Clé publique VAPID              |
+| POST    | `/api/push/subscribe`       | Enregistrer un appareil         |
+| POST    | `/api/push/unsubscribe`     | Retirer un appareil             |
 
 ## Licence
 

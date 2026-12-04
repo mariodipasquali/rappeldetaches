@@ -38,6 +38,7 @@
     <main class="content">
       <div class="list-header">
         <h2 id="current-list-name">Ma liste</h2>
+        <button id="btn-notify" class="icon-btn" title="Activer les notifications sur cet appareil">🔔</button>
         <button id="btn-rename-list" class="icon-btn" title="Renommer la liste">✏️</button>
         <button id="btn-delete-list" class="icon-btn" title="Supprimer la liste">🗑️</button>
       </div>
@@ -48,7 +49,14 @@
       </form>
 
       <div id="task-details" class="task-details hidden">
-        <input type="date" id="task-due">
+        <div class="task-details-row">
+          <label for="task-due">Échéance</label>
+          <input type="date" id="task-due">
+        </div>
+        <div class="task-details-row">
+          <label for="task-remind">Rappel</label>
+          <input type="datetime-local" id="task-remind">
+        </div>
         <textarea id="task-notes" rows="3" placeholder="Ajouter des détails…"></textarea>
         <div class="task-details-actions">
           <button type="button" id="details-save">Enregistrer</button>

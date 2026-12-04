@@ -26,7 +26,9 @@ const el = {
   taskTitle: $('#task-title'),
   taskDetails: $('#task-details'),
   taskDue: $('#task-due'),
+  taskRemind: $('#task-remind'),
   taskNotes: $('#task-notes'),
+  btnNotify: $('#btn-notify'),
   detailsSave: $('#details-save'),
   detailsCancel: $('#details-cancel'),
   tasksUl: $('#tasks'),
@@ -90,6 +92,17 @@ function formatDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function formatDateTime(value) {
+  if (!value) return '';
+  const [datePart, timePart] = value.split('T');
+  return `${formatDate(datePart)} à ${timePart}`;
+}
+
+function isOverdueDateTime(value) {
+  if (!value) return false;
+  return new Date(value) < new Date();
 }
 
 function isOverdue(iso) {
@@ -196,6 +209,13 @@ function taskElement(task, depth) {
     meta.appendChild(due);
     hasMeta = true;
   }
+  if (task.remindAt) {
+    const remind = document.createElement('span');
+    remind.textContent = '⏰ ' + formatDateTime(task.remindAt);
+    if (!task.completed && !task.remindedAt && isOverdueDateTime(task.remindAt)) remind.classList.add('overdue');
+    meta.appendChild(remind);
+    hasMeta = true;
+  }
   if (hasMeta) body.appendChild(meta);
 
   if (task.notes) {
@@ -264,6 +284,7 @@ function renderTasks() {
 function openDetails(task) {
   state.editingTaskId = task.id;
   el.taskDue.value = task.dueDate || '';
+  el.taskRemind.value = task.remindAt || '';
   el.taskNotes.value = task.notes || '';
   el.taskDetails.classList.remove('hidden');
   el.taskDue.focus();
@@ -356,7 +377,11 @@ el.detailsSave.addEventListener('click', async () => {
   try {
     await api(`/api/tasks/${state.editingTaskId}`, {
       method: 'PATCH',
-      body: { dueDate: el.taskDue.value || null, notes: el.taskNotes.value },
+      body: {
+        dueDate: el.taskDue.value || null,
+        remindAt: el.taskRemind.value || null,
+        notes: el.taskNotes.value,
+      },
     });
     closeDetails();
     await loadTasks();
@@ -367,6 +392,57 @@ el.detailsSave.addEventListener('click', async () => {
 });
 
 el.detailsCancel.addEventListener('click', closeDetails);
+
+/* ---------- Notifications push ---------- */
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+  return output;
+}
+
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    showToast('Notifications non prises en charge par ce navigateur');
+    return;
+  }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isIOS && !isStandalone) {
+    showToast('Sur iPhone, ajoutez d\u2019abord l\u2019app à l\u2019écran d\u2019accueil (Safari → Partager)');
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    showToast('Permission de notification refusée');
+    return;
+  }
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const { publicKey } = await api('/api/push/vapid-public');
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+    const json = subscription.toJSON();
+    await api('/api/push/subscribe', {
+      method: 'POST',
+      body: { endpoint: json.endpoint, keys: json.keys },
+    });
+    showToast('Notifications activées sur cet appareil 🔔');
+  } catch (err) {
+    showToast('Échec de l\u2019activation : ' + err.message);
+  }
+}
+
+el.btnNotify.addEventListener('click', enablePush);
 
 /* ---------- Service Worker ---------- */
 

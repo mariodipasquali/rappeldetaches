@@ -1,9 +1,11 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const webpush = require('web-push');
 const db = require('./db');
 
 const app = express();
@@ -65,12 +67,14 @@ const deleteList = db.prepare('DELETE FROM lists WHERE id = ?');
 
 const taskSelect = `
   SELECT id, list_id AS listId, parent_id AS parentId, title, notes,
-         due_date AS dueDate, completed, created_at AS createdAt
+         due_date AS dueDate, remind_at AS remindAt, reminded_at AS remindedAt,
+         completed, created_at AS createdAt
   FROM tasks`;
 const tasksOfList = db.prepare(`${taskSelect} WHERE list_id = ? ORDER BY completed, COALESCE(due_date, '9999-12-31'), id`);
 const getTask = db.prepare('SELECT id FROM tasks WHERE id = ?');
-const insertTask = db.prepare('INSERT INTO tasks (list_id, parent_id, title, notes, due_date) VALUES (?, ?, ?, ?, ?)');
-const updateTask = db.prepare('UPDATE tasks SET title = ?, notes = ?, due_date = ? WHERE id = ?');
+const insertTask = db.prepare('INSERT INTO tasks (list_id, parent_id, title, notes, due_date, remind_at) VALUES (?, ?, ?, ?, ?, ?)');
+const updateTask = db.prepare(`UPDATE tasks SET title = ?, notes = ?, due_date = ?, remind_at = ?,
+  reminded_at = CASE WHEN remind_at = ? THEN reminded_at ELSE NULL END WHERE id = ?`);
 const toggleTask = db.prepare('UPDATE tasks SET completed = ?, completed_at = ? WHERE id = ?');
 const deleteTask = db.prepare('DELETE FROM tasks WHERE id = ?');
 
@@ -88,6 +92,16 @@ function cleanDueDate(value) {
   if (value === undefined || value === null || value === '') return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
     const err = new Error('Date invalide (format attendu : AAAA-MM-JJ)');
+    err.status = 400;
+    throw err;
+  }
+  return String(value);
+}
+
+function cleanRemindAt(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(value))) {
+    const err = new Error('Rappel invalide (format attendu : AAAA-MM-JJTHH:MM)');
     err.status = 400;
     throw err;
   }
@@ -143,7 +157,8 @@ app.post('/api/tasks', (req, res) => {
   }
   const notes = String(body.notes || '').slice(0, 5000);
   const dueDate = cleanDueDate(body.dueDate);
-  const info = insertTask.run(listId, parentId, title.slice(0, 500), notes, dueDate);
+  const remindAt = cleanRemindAt(body.remindAt);
+  const info = insertTask.run(listId, parentId, title.slice(0, 500), notes, dueDate, remindAt);
   const task = db.prepare(`${taskSelect} WHERE id = ?`).get(info.lastInsertRowid);
   res.status(201).json(task);
 });
@@ -158,7 +173,8 @@ app.patch('/api/tasks/:id', (req, res) => {
   if (!title) return res.status(400).json({ error: 'Titre requis' });
   const notes = body.notes !== undefined ? String(body.notes || '').slice(0, 5000) : current.notes;
   const dueDate = body.dueDate !== undefined ? cleanDueDate(body.dueDate) : current.dueDate;
-  updateTask.run(title.slice(0, 500), notes, dueDate, id);
+  const remindAt = body.remindAt !== undefined ? cleanRemindAt(body.remindAt) : current.remindAt;
+  updateTask.run(title.slice(0, 500), notes, dueDate, remindAt, remindAt, id);
   if (body.completed !== undefined) {
     toggleTask.run(body.completed ? 1 : 0, body.completed ? new Date().toISOString() : null, id);
   }
@@ -186,6 +202,114 @@ app.delete('/api/tasks/:id', (req, res) => {
   deleteTask.run(id);
   res.json({ ok: true });
 });
+
+/* ---------- Notifications push (Web Push) ---------- */
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const vapidPath = path.join(DATA_DIR, 'vapid.json');
+
+function loadVapidKeys() {
+  try {
+    const keys = JSON.parse(fs.readFileSync(vapidPath, 'utf8'));
+    if (keys.publicKey && keys.privateKey) return keys;
+  } catch {}
+  const keys = webpush.generateVAPIDKeys();
+  fs.writeFileSync(vapidPath, JSON.stringify(keys, null, 2));
+  return keys;
+}
+
+const vapidKeys = loadVapidKeys();
+webpush.setVapidDetails('mailto:contact@rappel-taches.local', vapidKeys.publicKey, vapidKeys.privateKey);
+
+const insertSubscription = db.prepare(
+  'INSERT INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth'
+);
+const deleteSubscriptionByEndpoint = db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?');
+const allSubscriptions = db.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions');
+const deleteSubscriptionById = db.prepare('DELETE FROM push_subscriptions WHERE id = ?');
+
+function validSubscription(body) {
+  const endpoint = body && typeof body.endpoint === 'string' ? body.endpoint : '';
+  const keys = body && body.keys;
+  if (!endpoint.startsWith('https://') || !keys || typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') {
+    return null;
+  }
+  return { endpoint, p256dh: keys.p256dh, auth: keys.auth };
+}
+
+app.get('/api/push/vapid-public', (req, res) => {
+  res.json({ publicKey: vapidKeys.publicKey });
+});
+
+app.post('/api/push/subscribe', (req, res) => {
+  const sub = validSubscription(req.body);
+  if (!sub) return res.status(400).json({ error: 'Abonnement invalide' });
+  insertSubscription.run(sub.endpoint, sub.p256dh, sub.auth);
+  res.json({ ok: true });
+});
+
+app.post('/api/push/unsubscribe', (req, res) => {
+  const endpoint = req.body && req.body.endpoint;
+  if (typeof endpoint !== 'string') return res.status(400).json({ error: 'Endpoint requis' });
+  deleteSubscriptionByEndpoint.run(endpoint);
+  res.json({ ok: true });
+});
+
+/* ---------- Planificateur des rappels ---------- */
+
+const dueReminders = db.prepare(`
+  SELECT id, title, list_id AS listId FROM tasks
+  WHERE remind_at IS NOT NULL AND completed = 0 AND reminded_at IS NULL AND remind_at <= ?
+`);
+const markReminded = db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ?');
+
+function nowLocal() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function sendToAll(task, payload) {
+  const results = await Promise.allSettled(
+    allSubscriptions.all().map((sub) =>
+      webpush
+        .sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload)
+        .catch((err) => {
+          if (err.statusCode === 404 || err.statusCode === 410) {
+            deleteSubscriptionById.run(sub.id);
+          } else {
+            console.error(`Push error (${err.statusCode || err.message}) pour la tâche ${task.id}`);
+          }
+        })
+    )
+  );
+  return results;
+}
+
+async function checkReminders() {
+  const due = dueReminders.all(nowLocal());
+  for (const task of due) {
+    const payload = JSON.stringify({
+      title: 'Rappel de tâche',
+      body: task.title,
+      taskId: task.id,
+      listId: task.listId,
+    });
+    try {
+      await sendToAll(task, payload);
+    } finally {
+      markReminded.run(new Date().toISOString(), task.id);
+    }
+  }
+}
+
+function startScheduler() {
+  const run = () => checkReminders().catch((err) => console.error('Planificateur :', err.message));
+  run();
+  setInterval(run, 30 * 1000);
+}
+
+startScheduler();
 
 app.use(express.static(path.join(__dirname, 'public')));
 

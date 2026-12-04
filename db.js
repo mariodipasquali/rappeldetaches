@@ -31,7 +31,23 @@ CREATE TABLE IF NOT EXISTS tasks (
 
 CREATE INDEX IF NOT EXISTS idx_tasks_list ON tasks(list_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
+
+const taskColumns = db.pragma('table_info(tasks)').map((c) => c.name);
+if (!taskColumns.includes('remind_at')) {
+  db.exec("ALTER TABLE tasks ADD COLUMN remind_at TEXT");
+}
+if (!taskColumns.includes('reminded_at')) {
+  db.exec("ALTER TABLE tasks ADD COLUMN reminded_at TEXT");
+}
 
 const defaultList = db.prepare('SELECT COUNT(*) AS n FROM lists').get();
 if (defaultList.n === 0) {

@@ -171,12 +171,22 @@ html, body {
   flex-direction: column;
   gap: 10px;
 }
-.task-details input[type="date"] {
+.task-details input[type="date"],
+.task-details input[type="datetime-local"] {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 0.95em;
-  align-self: flex-start;
+}
+.task-details-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.task-details-row label {
+  font-size: 0.9em;
+  color: var(--text-muted);
+  min-width: 80px;
 }
 .task-details textarea {
   padding: 10px;
