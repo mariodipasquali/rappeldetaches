@@ -263,10 +263,10 @@ const dueReminders = db.prepare(`
 `);
 const markReminded = db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ?');
 
-function nowLocal() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function nowUtcMinutes() {
+  // Les rappels sont stockes en UTC (le navigateur convertit l'heure locale
+  // avant l'envoi) : la comparaison doit donc se faire en UTC aussi.
+  return new Date().toISOString().slice(0, 16);
 }
 
 async function sendToAll(task, payload) {
@@ -287,7 +287,7 @@ async function sendToAll(task, payload) {
 }
 
 async function checkReminders() {
-  const due = dueReminders.all(nowLocal());
+  const due = dueReminders.all(nowUtcMinutes());
   for (const task of due) {
     const payload = JSON.stringify({
       title: 'Rappel de tâche',

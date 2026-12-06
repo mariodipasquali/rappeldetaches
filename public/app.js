@@ -96,13 +96,28 @@ function formatDate(iso) {
 
 function formatDateTime(value) {
   if (!value) return '';
-  const [datePart, timePart] = value.split('T');
-  return `${formatDate(datePart)} à ${timePart}`;
+  const d = new Date(value + 'Z');
+  return d.toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 function isOverdueDateTime(value) {
   if (!value) return false;
-  return new Date(value) < new Date();
+  return new Date(value + 'Z') < new Date();
+}
+
+// Le champ datetime-local est en heure locale ; les rappels sont stockes
+// en UTC cote serveur (comparaison avec l'horloge du serveur).
+function remindToUtc(localValue) {
+  const d = new Date(localValue);
+  return isNaN(d) ? null : d.toISOString().slice(0, 16);
+}
+
+function remindToLocal(utcValue) {
+  if (!utcValue) return '';
+  const d = new Date(utcValue + 'Z');
+  if (isNaN(d)) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function isOverdue(iso) {
@@ -284,7 +299,7 @@ function renderTasks() {
 function openDetails(task) {
   state.editingTaskId = task.id;
   el.taskDue.value = task.dueDate || '';
-  el.taskRemind.value = task.remindAt || '';
+  el.taskRemind.value = remindToLocal(task.remindAt);
   el.taskNotes.value = task.notes || '';
   el.taskDetails.classList.remove('hidden');
   el.taskDue.focus();
@@ -379,7 +394,7 @@ el.detailsSave.addEventListener('click', async () => {
       method: 'PATCH',
       body: {
         dueDate: el.taskDue.value || null,
-        remindAt: el.taskRemind.value || null,
+        remindAt: el.taskRemind.value ? remindToUtc(el.taskRemind.value) : null,
         notes: el.taskNotes.value,
       },
     });
