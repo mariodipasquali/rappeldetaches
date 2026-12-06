@@ -219,7 +219,11 @@ function loadVapidKeys() {
 }
 
 const vapidKeys = loadVapidKeys();
-webpush.setVapidDetails('mailto:contact@rappel-taches.local', vapidKeys.publicKey, vapidKeys.privateKey);
+// Apple (web.push.apple.com) rejette avec 403 BadJwtToken tout sujet VAPID
+// qui n'est pas une adresse de contact reelle : utilisez une adresse externe
+// valide (personnalisable via la variable d'environnement VAPID_SUBJECT).
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:notifications@rappeldetaches.duckdns.org';
+webpush.setVapidDetails(VAPID_SUBJECT, vapidKeys.publicKey, vapidKeys.privateKey);
 
 const insertSubscription = db.prepare(
   'INSERT INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth'
