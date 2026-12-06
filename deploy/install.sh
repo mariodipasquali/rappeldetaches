@@ -83,7 +83,7 @@ else
         [ -n "$DUCK_TOKEN" ] || { echo "!! token requis"; exit 1; }
         python3 -m venv "$CERTBOT_VENV"
         "$CERTBOT_VENV/bin/pip" install -q certbot certbot-dns-duckdns
-        printf 'duckdns_token = %s\n' "$DUCK_TOKEN" > /root/duckdns.ini
+        printf 'dns_duckdns_token = %s\n' "$DUCK_TOKEN" > /root/duckdns.ini
         chmod 600 /root/duckdns.ini
         if "$CERTBOT_VENV/bin/certbot" certonly --authenticator dns-duckdns \
                 --dns-duckdns-credentials /root/duckdns.ini \
