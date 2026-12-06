@@ -59,7 +59,11 @@ app.use((req, res, next) => {
   next();
 });
 
-const listSelect = db.prepare('SELECT id, name, created_at AS createdAt FROM lists ORDER BY id');
+const listSelect = db.prepare(`
+  SELECT l.id, l.name, l.created_at AS createdAt,
+         (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.completed = 0) AS openTasks
+  FROM lists l ORDER BY l.id
+`);
 const getList = db.prepare('SELECT id FROM lists WHERE id = ?');
 const insertList = db.prepare('INSERT INTO lists (name) VALUES (?)');
 const renameList = db.prepare('UPDATE lists SET name = ? WHERE id = ?');
@@ -68,12 +72,12 @@ const deleteList = db.prepare('DELETE FROM lists WHERE id = ?');
 const taskSelect = `
   SELECT id, list_id AS listId, parent_id AS parentId, title, notes,
          due_date AS dueDate, remind_at AS remindAt, reminded_at AS remindedAt,
-         completed, created_at AS createdAt
+         recurrence, completed, created_at AS createdAt
   FROM tasks`;
 const tasksOfList = db.prepare(`${taskSelect} WHERE list_id = ? ORDER BY completed, COALESCE(due_date, '9999-12-31'), id`);
 const getTask = db.prepare('SELECT id FROM tasks WHERE id = ?');
-const insertTask = db.prepare('INSERT INTO tasks (list_id, parent_id, title, notes, due_date, remind_at) VALUES (?, ?, ?, ?, ?, ?)');
-const updateTask = db.prepare(`UPDATE tasks SET title = ?, notes = ?, due_date = ?, remind_at = ?,
+const insertTask = db.prepare('INSERT INTO tasks (list_id, parent_id, title, notes, due_date, remind_at, recurrence) VALUES (?, ?, ?, ?, ?, ?, ?)');
+const updateTask = db.prepare(`UPDATE tasks SET title = ?, notes = ?, due_date = ?, remind_at = ?, recurrence = ?,
   reminded_at = CASE WHEN remind_at = ? THEN reminded_at ELSE NULL END WHERE id = ?`);
 const toggleTask = db.prepare('UPDATE tasks SET completed = ?, completed_at = ? WHERE id = ?');
 const deleteTask = db.prepare('DELETE FROM tasks WHERE id = ?');
@@ -106,6 +110,35 @@ function cleanRemindAt(value) {
     throw err;
   }
   return String(value);
+}
+
+function cleanRecurrence(value) {
+  if (value === undefined || value === null || value === '' || value === 'none') return 'none';
+  if (!['yearly', 'monthly', 'weekly'].includes(value)) {
+    const err = new Error('Récurrence invalide (none, yearly, monthly ou weekly)');
+    err.status = 400;
+    throw err;
+  }
+  return value;
+}
+
+function nextRecurrence(remindAt, recurrence) {
+  const src = new Date(remindAt + ':00Z');
+  if (isNaN(src)) return null;
+  if (recurrence === 'weekly') {
+    return new Date(src.getTime() + 7 * 86400000).toISOString().slice(0, 16);
+  }
+  let year = src.getUTCFullYear();
+  let month = src.getUTCMonth();
+  if (recurrence === 'yearly') year += 1;
+  if (recurrence === 'monthly') {
+    month += 1;
+    if (month > 11) { month = 0; year += 1; }
+  }
+  // Conserve le jour du mois en le bornant (29 février -> 28, 31 -> 30/28)
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const day = Math.min(src.getUTCDate(), daysInMonth);
+  return new Date(Date.UTC(year, month, day, src.getUTCHours(), src.getUTCMinutes())).toISOString().slice(0, 16);
 }
 
 app.get('/api/lists', (req, res) => {
@@ -158,7 +191,8 @@ app.post('/api/tasks', (req, res) => {
   const notes = String(body.notes || '').slice(0, 5000);
   const dueDate = cleanDueDate(body.dueDate);
   const remindAt = cleanRemindAt(body.remindAt);
-  const info = insertTask.run(listId, parentId, title.slice(0, 500), notes, dueDate, remindAt);
+  const recurrence = cleanRecurrence(body.recurrence);
+  const info = insertTask.run(listId, parentId, title.slice(0, 500), notes, dueDate, remindAt, recurrence);
   const task = db.prepare(`${taskSelect} WHERE id = ?`).get(info.lastInsertRowid);
   res.status(201).json(task);
 });
@@ -174,7 +208,8 @@ app.patch('/api/tasks/:id', (req, res) => {
   const notes = body.notes !== undefined ? String(body.notes || '').slice(0, 5000) : current.notes;
   const dueDate = body.dueDate !== undefined ? cleanDueDate(body.dueDate) : current.dueDate;
   const remindAt = body.remindAt !== undefined ? cleanRemindAt(body.remindAt) : current.remindAt;
-  updateTask.run(title.slice(0, 500), notes, dueDate, remindAt, remindAt, id);
+  const recurrence = body.recurrence !== undefined ? cleanRecurrence(body.recurrence) : current.recurrence;
+  updateTask.run(title.slice(0, 500), notes, dueDate, remindAt, recurrence, remindAt, id);
   if (body.completed !== undefined) {
     toggleTask.run(body.completed ? 1 : 0, body.completed ? new Date().toISOString() : null, id);
   }
@@ -275,10 +310,11 @@ app.post('/api/push/test', async (req, res) => {
 /* ---------- Planificateur des rappels ---------- */
 
 const dueReminders = db.prepare(`
-  SELECT id, title, list_id AS listId FROM tasks
+  SELECT id, title, list_id AS listId, remind_at, recurrence FROM tasks
   WHERE remind_at IS NOT NULL AND completed = 0 AND reminded_at IS NULL AND remind_at <= ?
 `);
 const markReminded = db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ?');
+const advanceReminder = db.prepare('UPDATE tasks SET remind_at = ?, reminded_at = NULL WHERE id = ?');
 
 function nowUtcMinutes() {
   // Les rappels sont stockes en UTC (le navigateur convertit l'heure locale
@@ -321,7 +357,12 @@ async function checkReminders() {
     try {
       await sendToAll(task, payload);
     } finally {
-      markReminded.run(new Date().toISOString(), task.id);
+      const next = task.recurrence && task.recurrence !== 'none' ? nextRecurrence(task.remind_at, task.recurrence) : null;
+      if (next) {
+        advanceReminder.run(next, task.id);
+      } else {
+        markReminded.run(new Date().toISOString(), task.id);
+      }
     }
   }
 }

@@ -25,6 +25,7 @@
     <header class="topbar">
       <button id="btn-menu" class="icon-btn" aria-label="Listes">☰</button>
       <h1 class="app-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="#1a73e8"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg> Rappel de tâches</h1>
+      <button id="btn-theme" class="icon-btn theme-btn" title="Basculer mode clair / sombre">🌙</button>
     </header>
 
     <aside id="sidebar" class="sidebar">
@@ -56,6 +57,15 @@
         <div class="task-details-row">
           <label for="task-remind">Rappel</label>
           <input type="datetime-local" id="task-remind">
+        </div>
+        <div class="task-details-row">
+          <label for="task-repeat">Répéter</label>
+          <select id="task-repeat">
+            <option value="none">Jamais</option>
+            <option value="yearly">Chaque année</option>
+            <option value="monthly">Chaque mois</option>
+            <option value="weekly">Chaque semaine</option>
+          </select>
         </div>
         <textarea id="task-notes" rows="3" placeholder="Ajouter des détails…"></textarea>
         <div class="task-details-actions">

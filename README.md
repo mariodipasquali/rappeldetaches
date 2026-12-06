@@ -6,9 +6,10 @@ Application de gestion de tâches et de rappels, inspirée de Google Tasks, à a
 
 ## Fonctionnalités
 
-- Plusieurs listes de tâches (créer, renommer, supprimer)
-- Tâches avec **date d'échéance**, **heure de rappel**, **notes** et **sous-tâches**
+- Plusieurs listes de tâches (créer, renommer, supprimer), avec compteur de tâches actives en permanence
+- Tâches avec **date d'échéance**, **heure de rappel**, **notes**, **sous-tâches** et **rappels récurrents** (chaque année pour les anniversaires, chaque mois, chaque semaine — le 29 février est automatiquement borné au 28 les années non bissextiles)
 - **Notifications push** au moment du rappel, sur tous vos appareils (voir ci-dessous)
+- **Mode clair ou sombre** (bouton 🌙, choix mémorisé par appareil, suit le réglage du système par défaut)
 - Marquage terminé / à faire, tri par échéance, tâches en retard mises en évidence
 - Interface web responsive en français, installable comme **PWA** sur mobile (écran d'accueil, mode hors-ligne de base)
 - Protection par **mot de passe** optionnelle

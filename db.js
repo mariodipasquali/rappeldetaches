@@ -48,6 +48,9 @@ if (!taskColumns.includes('remind_at')) {
 if (!taskColumns.includes('reminded_at')) {
   db.exec("ALTER TABLE tasks ADD COLUMN reminded_at TEXT");
 }
+if (!taskColumns.includes('recurrence')) {
+  db.exec("ALTER TABLE tasks ADD COLUMN recurrence TEXT NOT NULL DEFAULT 'none'");
+}
 
 const defaultList = db.prepare('SELECT COUNT(*) AS n FROM lists').get();
 if (defaultList.n === 0) {

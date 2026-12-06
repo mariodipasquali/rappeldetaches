@@ -29,6 +29,8 @@ const el = {
   taskRemind: $('#task-remind'),
   taskNotes: $('#task-notes'),
   btnNotify: $('#btn-notify'),
+  btnTheme: $('#btn-theme'),
+  taskRepeat: $('#task-repeat'),
   detailsSave: $('#details-save'),
   detailsCancel: $('#details-cancel'),
   tasksUl: $('#tasks'),
@@ -142,6 +144,12 @@ async function loadLists() {
   renderLists();
 }
 
+const RECURRENCE_LABELS = {
+  yearly: 'chaque année',
+  monthly: 'chaque mois',
+  weekly: 'chaque semaine',
+};
+
 function renderLists() {
   el.listsUl.innerHTML = '';
   for (const list of state.lists) {
@@ -150,9 +158,9 @@ function renderLists() {
     const name = document.createElement('span');
     name.textContent = list.name;
     const count = document.createElement('span');
-    const openTasks = state.tasks.filter((t) => t.listId === list.id && !t.completed).length;
     count.className = 'count';
-    count.textContent = list.id === state.currentListId ? String(openTasks) : '';
+    count.textContent = String(list.openTasks || 0);
+    count.title = 'Tâches actives dans cette liste';
     li.append(name, count);
     li.onclick = async () => {
       state.currentListId = list.id;
@@ -182,6 +190,7 @@ async function loadTasks() {
     return;
   }
   state.tasks = await api(`/api/lists/${state.currentListId}/tasks`);
+  await loadLists();
   renderTasks();
   renderLists();
 }
@@ -229,6 +238,12 @@ function taskElement(task, depth) {
     remind.textContent = '⏰ ' + formatDateTime(task.remindAt);
     if (!task.completed && !task.remindedAt && isOverdueDateTime(task.remindAt)) remind.classList.add('overdue');
     meta.appendChild(remind);
+    hasMeta = true;
+  }
+  if (task.recurrence && task.recurrence !== 'none') {
+    const rec = document.createElement('span');
+    rec.textContent = '🔁 ' + (RECURRENCE_LABELS[task.recurrence] || task.recurrence);
+    meta.appendChild(rec);
     hasMeta = true;
   }
   if (hasMeta) body.appendChild(meta);
@@ -300,6 +315,7 @@ function openDetails(task) {
   state.editingTaskId = task.id;
   el.taskDue.value = task.dueDate || '';
   el.taskRemind.value = remindToLocal(task.remindAt);
+  el.taskRepeat.value = task.recurrence || 'none';
   el.taskNotes.value = task.notes || '';
   el.taskDetails.classList.remove('hidden');
   el.taskDue.focus();
@@ -395,6 +411,7 @@ el.detailsSave.addEventListener('click', async () => {
       body: {
         dueDate: el.taskDue.value || null,
         remindAt: el.taskRemind.value ? remindToUtc(el.taskRemind.value) : null,
+        recurrence: el.taskRepeat.value,
         notes: el.taskNotes.value,
       },
     });
@@ -464,6 +481,30 @@ async function enablePush() {
 }
 
 el.btnNotify.addEventListener('click', enablePush);
+
+/* ---------- Mode clair / sombre ---------- */
+
+function applyTheme(theme) {
+  document.body.classList.toggle('dark', theme === 'dark');
+  el.btnTheme.textContent = theme === 'dark' ? '☀️' : '🌙';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#202124' : '#1a73e8');
+}
+
+function currentTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem('theme'); } catch (err) {}
+  if (saved === 'dark' || saved === 'light') return saved;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+el.btnTheme.addEventListener('click', () => {
+  const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+  try { localStorage.setItem('theme', next); } catch (err) {}
+  applyTheme(next);
+});
+
+applyTheme(currentTheme());
 
 /* ---------- Service Worker ---------- */
 
