@@ -65,7 +65,7 @@ sed -e "s|__APPLI_DIR__|$APPLI_DIR|g" "$SRC_DIR/deploy/rappel-taches.service" > 
 systemctl daemon-reload
 systemctl enable --now rappel-taches.service
 sleep 1
-curl -fsS "http://127.0.0.1:$APP_PORT/api/lists" > /dev/null || { echo "!! l'application ne repond pas sur 127.0.0.1:$APP_PORT"; exit 1; }
+curl -fsS "http://127.0.0.1:$APP_PORT/api/auth" > /dev/null || { echo "!! l'application ne repond pas sur 127.0.0.1:$APP_PORT"; exit 1; }
 echo "   application demarree sur 127.0.0.1:$APP_PORT (invisible d'Internet)"
 
 echo "== 5/6  Certificat =="
