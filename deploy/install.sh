@@ -85,7 +85,7 @@ else
         "$CERTBOT_VENV/bin/pip" install -q certbot certbot-dns-duckdns
         printf 'duckdns_token = %s\n' "$DUCK_TOKEN" > /root/duckdns.ini
         chmod 600 /root/duckdns.ini
-        if "$CERTBOT_VENV/bin/certbot" certonly --dns-duckdns \
+        if "$CERTBOT_VENV/bin/certbot" certonly --authenticator dns-duckdns \
                 --dns-duckdns-credentials /root/duckdns.ini \
                 -d "$DOMAINE" --non-interactive --agree-tos --register-unsafely-without-email; then
             CRT="/etc/letsencrypt/live/$DOMAINE/fullchain.pem"
