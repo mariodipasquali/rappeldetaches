@@ -270,8 +270,12 @@ function nowUtcMinutes() {
 }
 
 async function sendToAll(task, payload) {
+  const subs = allSubscriptions.all();
+  if (subs.length > 0) {
+    console.log(`Rappel de la tâche ${task.id} : envoi à ${subs.length} appareil(s)`);
+  }
   const results = await Promise.allSettled(
-    allSubscriptions.all().map((sub) =>
+    subs.map((sub) =>
       webpush
         .sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload)
         .catch((err) => {
