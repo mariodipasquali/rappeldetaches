@@ -451,7 +451,13 @@ async function enablePush() {
       method: 'POST',
       body: { endpoint: json.endpoint, keys: json.keys },
     });
-    showToast('Notifications activées sur cet appareil 🔔');
+    // Envoi immédiat d'une notification de test pour valider l'abonnement
+    try {
+      await api('/api/push/test', { method: 'POST' });
+      showToast('Notifications activées : une notification de test vient d\u2019être envoyée 🔔');
+    } catch {
+      showToast('Notifications activées sur cet appareil 🔔');
+    }
   } catch (err) {
     showToast('Échec de l\u2019activation : ' + err.message);
   }

@@ -255,6 +255,19 @@ app.post('/api/push/unsubscribe', (req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/push/test', async (req, res) => {
+  const payload = JSON.stringify({
+    title: 'Test de notification',
+    body: 'Si vous voyez ceci, les notifications fonctionnent sur cet appareil 🎉',
+  });
+  try {
+    await sendToAll({ id: 'test' }, payload);
+    res.json({ ok: true, devices: allSubscriptions.all().length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 /* ---------- Planificateur des rappels ---------- */
 
 const dueReminders = db.prepare(`
@@ -282,7 +295,9 @@ async function sendToAll(task, payload) {
           if (err.statusCode === 404 || err.statusCode === 410) {
             deleteSubscriptionById.run(sub.id);
           } else {
-            console.error(`Push error (${err.statusCode || err.message}) pour la tâche ${task.id}`);
+            const host = new URL(sub.endpoint).host;
+            const detail = String(err.body || err.message || '').slice(0, 200);
+            console.error(`Push error ${err.statusCode || ''} [${host}] ${detail} (tâche ${task.id})`);
           }
         })
     )
