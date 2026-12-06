@@ -13,6 +13,7 @@
 }
 
 body.dark {
+  color-scheme: dark;
   --primary: #8ab4f8;
   --bg: #1f1f1f;
   --surface: #2a2a2b;
@@ -23,6 +24,16 @@ body.dark {
   --active-bg: rgba(138, 180, 248, 0.18);
   --active-text: #8ab4f8;
   --danger: #f28b82;
+}
+
+/* Les champs de formulaire n'herintent pas la couleur du texte par defaut */
+input, textarea, select {
+  color: var(--text);
+  background-color: var(--surface);
+}
+input::placeholder, textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 .theme-btn { margin-left: auto; }
@@ -175,6 +186,7 @@ html, body {
   border-radius: var(--radius);
   font-size: 1em;
   background: var(--surface);
+  color: var(--text);
 }
 .task-form input:focus { outline: 2px solid var(--primary); border-color: transparent; }
 .add-btn { align-self: center; color: var(--primary); font-size: 1.4em; }
@@ -218,6 +230,8 @@ html, body {
   font-family: inherit;
   font-size: 0.95em;
   resize: vertical;
+  color: var(--text);
+  background: var(--surface);
 }
 .task-details-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .task-details-actions button {
