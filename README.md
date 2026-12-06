@@ -34,7 +34,26 @@ Spécificités par plateforme :
 
 Les clés VAPID sont générées automatiquement au premier démarrage et conservées dans le volume de données (`vapid.json`), afin que les abonnements restent valides après un redémarrage ou une mise à jour. Les abonnements d'appareils devenus invalides sont nettoyés automatiquement.
 
-## Déploiement sur un VPS (Docker + Caddy, HTTPS automatique)
+## Déploiement recommandé sur un VPS avec nginx déjà en place
+
+Cas d'un serveur hébergeant déjà des applications derrière nginx (par ex. « Compte bancaire » sur le port 443 et « Mots de passe » sur le port 8443) : l'application tourne en service systemd local (port 3010, jamais exposé) et nginx la sert en HTTPS sur le port 443 existant, distinguee par le nom de domaine DuckDNS (SNI). **Aucun nouveau port à ouvrir, aucun conflit.**
+
+Prérequis : un sous-domaine DuckDNS dédié (DuckDNS permet d'en créer plusieurs gratuitement, jusqu'à 5 par compte) pointant vers l'IP du VPS.
+
+```bash
+git clone https://github.com/mariodipasquali/rappeldetaches.git
+cd rappeldetaches
+cp -r rappel-taches /tmp/rappel-taches   # ou clonez directement le dépôt sur le VPS
+sudo bash /tmp/rappel-taches/deploy/install.sh
+```
+
+Le script demande le sous-domaine DuckDNS et le mot de passe d'accès, installe Node.js 20 si besoin, crée le service systemd, et obtient un **certificat Let's Encrypt via le challenge DNS de DuckDNS** (aucun port supplémentaire nécessaire) avec renouvellement automatique quotidien. Ce certificat de confiance est indispensable pour les notifications push sur iPhone.
+
+Mise à jour après un `git pull` : relancez simplement `sudo bash deploy/install.sh` — le script est idempotent (il recopie le code, met à jour les dépendances, conserve les données et le certificat existants, et redémarre le service).
+
+> **Important :** n'utilisez pas `docker-compose up` sur ce serveur : sa configuration lie les ports 80 et 443, déjà occupés par nginx. L'option Docker ci-dessous reste utile sur un serveur vierge.
+
+## Déploiement alternatif : Docker + Caddy (serveur vierge)
 
 ### 1. Prérequis
 

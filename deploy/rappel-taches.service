@@ -1,0 +1,18 @@
+[Unit]
+Description=Rappel de taches (serveur Node.js local, derriere nginx)
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=__APPLI_DIR__/.env
+ExecStart=/usr/bin/node __APPLI_DIR__/server.js
+WorkingDirectory=__APPLI_DIR__
+User=www-data
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=full
+ReadWritePaths=__APPLI_DIR__
+
+[Install]
+WantedBy=multi-user.target
