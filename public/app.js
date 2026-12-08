@@ -5,6 +5,7 @@ const state = {
   currentListId: null,
   tasks: [],
   editingTaskId: null,
+  creating: false,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -31,6 +32,7 @@ const el = {
   btnNotify: $('#btn-notify'),
   btnTheme: $('#btn-theme'),
   taskRepeat: $('#task-repeat'),
+  btnAddDetails: $('#btn-add-details'),
   detailsSave: $('#details-save'),
   detailsCancel: $('#details-cancel'),
   tasksUl: $('#tasks'),
@@ -313,6 +315,7 @@ function renderTasks() {
 
 function openDetails(task) {
   state.editingTaskId = task.id;
+  state.creating = false;
   el.taskDue.value = task.dueDate || '';
   el.taskRemind.value = remindToLocal(task.remindAt);
   el.taskRepeat.value = task.recurrence || 'none';
@@ -321,8 +324,24 @@ function openDetails(task) {
   el.taskDue.focus();
 }
 
+function openCreateDetails() {
+  state.editingTaskId = null;
+  state.creating = true;
+  el.taskDue.value = '';
+  el.taskRemind.value = '';
+  el.taskRepeat.value = 'none';
+  el.taskNotes.value = '';
+  el.taskDetails.classList.remove('hidden');
+  if (el.taskTitle.value.trim()) {
+    el.taskNotes.focus();
+  } else {
+    el.taskTitle.focus();
+  }
+}
+
 function closeDetails() {
   state.editingTaskId = null;
+  state.creating = false;
   el.taskDetails.classList.add('hidden');
 }
 
@@ -386,8 +405,14 @@ el.btnDeleteList.addEventListener('click', async () => {
   }
 });
 
+el.btnAddDetails.addEventListener('click', openCreateDetails);
+
 el.taskForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (state.creating) {
+    el.detailsSave.click();
+    return;
+  }
   const title = el.taskTitle.value.trim();
   if (!title) return;
   if (state.currentListId === null) {
@@ -404,6 +429,38 @@ el.taskForm.addEventListener('submit', async (e) => {
 });
 
 el.detailsSave.addEventListener('click', async () => {
+  if (state.creating) {
+    const title = el.taskTitle.value.trim();
+    if (!title) {
+      showToast('Donnez d\'abord un titre à la tâche');
+      el.taskTitle.focus();
+      return;
+    }
+    if (state.currentListId === null) {
+      showToast('Créez d\'abord une liste');
+      return;
+    }
+    try {
+      await api('/api/tasks', {
+        method: 'POST',
+        body: {
+          listId: state.currentListId,
+          title,
+          dueDate: el.taskDue.value || null,
+          remindAt: el.taskRemind.value ? remindToUtc(el.taskRemind.value) : null,
+          recurrence: el.taskRepeat.value,
+          notes: el.taskNotes.value,
+        },
+      });
+      el.taskTitle.value = '';
+      closeDetails();
+      await loadTasks();
+      showToast('Tâche créée');
+    } catch (err) {
+      showToast(err.message);
+    }
+    return;
+  }
   if (state.editingTaskId === null) return;
   try {
     await api(`/api/tasks/${state.editingTaskId}`, {
