@@ -1,4 +1,4 @@
-const CACHE = 'rappel-taches-v6';
+const CACHE = 'rappel-taches-v7';
 const ASSETS = ['/', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

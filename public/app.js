@@ -253,7 +253,7 @@ function taskElement(task, depth) {
   if (task.notes) {
     const notes = document.createElement('div');
     notes.className = 'task-notes-preview';
-    notes.textContent = task.notes.split('\n')[0];
+    notes.textContent = task.notes;
     body.appendChild(notes);
   }
 
